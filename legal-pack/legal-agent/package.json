@@ -1,0 +1,35 @@
+{
+  "name": "legal-agent",
+  "version": "0.0.0",
+  "type": "module",
+  "imports": {
+    "#*": "./agent/*",
+    "#evals/*": "./evals/*"
+  },
+  "scripts": {
+    "ask": "node ask.mjs",
+    "build": "eve build",
+    "check:links": "node check-links.mjs",
+    "deploy": "eve deploy",
+    "dev": "eve dev --no-ui --no-default-extensions --port 2001",
+    "eval": "eve eval",
+    "smoke:prod": "node production-smoke.mjs",
+    "start": "eve start",
+    "test": "node --test test/guard.test.mjs",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@vercel/connect": "2.9.2",
+    "ai": "^7.0.172",
+    "eve": "^1.10.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.x",
+    "just-bash": "^3.6.4",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": "26.x"
+  }
+}
