@@ -51,7 +51,7 @@ Returns the corpus, its documents, counts and citation edges (first 500 edges).
     "slug": "legal-demo",
     "name": "Legal demo corpus",
     "description": "",
-    "sourcePath": "/workspace/.../legal-pack/sample-corpus",
+    "sourcePath": "./sample-corpus",
     "createdAt": "2026-12-10T15:57:07.986Z",
     "updatedAt": "2026-12-10T15:57:07.986Z"
   },

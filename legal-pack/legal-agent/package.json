@@ -3,8 +3,7 @@
   "version": "0.0.0",
   "type": "module",
   "imports": {
-    "#*": "./agent/*",
-    "#evals/*": "./evals/*"
+    "#*": "./agent/*"
   },
   "scripts": {
     "ask": "node ask.mjs",
@@ -12,7 +11,6 @@
     "check:links": "node check-links.mjs",
     "deploy": "eve deploy",
     "dev": "eve dev --no-ui --no-default-extensions --port 2001",
-    "eval": "eve eval",
     "smoke:prod": "node production-smoke.mjs",
     "start": "eve start",
     "test": "node --test test/guard.test.mjs",
@@ -30,6 +28,6 @@
     "typescript": "7.0.2"
   },
   "engines": {
-    "node": "26.x"
+    "node": ">=24"
   }
 }
