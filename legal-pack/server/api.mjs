@@ -55,7 +55,7 @@ function normaliseSlug(value, fallback) {
   return slug;
 }
 
-function corpusSummary(db, corpus, { publicRead = false } = {}) {
+function corpusSummary(db, corpus, publicRead = false) {
   const documents = db
     .prepare(
       `SELECT d.id, d.title, d.filename, d.rel_path, d.mime, d.page_count, d.char_count, d.sha256,
@@ -159,10 +159,7 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
   // public corpus. Search, ask, MCP, uploads and annotations stay behind the
   // token. A token is still checked first, so an admin can read every corpus.
   const readAccess = (req, res, next) => {
-    if (requestAuthorized(req)) {
-      req.tokenAuthorized = true;
-      return next();
-    }
+    if (requestAuthorized(req)) return next();
     const isPublicRead =
       req.method === 'GET' &&
       (req.path === '/corpus' || req.path.startsWith('/documents/') || req.path.startsWith('/chunks/'));
@@ -192,7 +189,7 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
 
   router.get('/corpus', (req, res) => {
     const corpus = resolveCorpus(req, res);
-    if (corpus) ok(res, corpusSummary(db, corpus, { publicRead: Boolean(req.publicRead) }));
+    if (corpus) ok(res, corpusSummary(db, corpus, Boolean(req.publicRead)));
   });
 
   router.post('/search', async (req, res) => {
