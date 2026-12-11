@@ -55,7 +55,7 @@ function normaliseSlug(value, fallback) {
   return slug;
 }
 
-function corpusSummary(db, corpus) {
+function corpusSummary(db, corpus, { publicRead = false } = {}) {
   const documents = db
     .prepare(
       `SELECT d.id, d.title, d.filename, d.rel_path, d.mime, d.page_count, d.char_count, d.sha256,
@@ -92,7 +92,8 @@ function corpusSummary(db, corpus) {
       slug: corpus.slug,
       name: corpus.name,
       description: corpus.description,
-      sourcePath: corpus.source_path,
+      // A visitor never needs the server's filesystem layout.
+      sourcePath: publicRead ? null : corpus.source_path,
       createdAt: corpus.created_at,
       updatedAt: corpus.updated_at,
     },
@@ -191,7 +192,7 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
 
   router.get('/corpus', (req, res) => {
     const corpus = resolveCorpus(req, res);
-    if (corpus) ok(res, corpusSummary(db, corpus));
+    if (corpus) ok(res, corpusSummary(db, corpus, { publicRead: Boolean(req.publicRead) }));
   });
 
   router.post('/search', async (req, res) => {

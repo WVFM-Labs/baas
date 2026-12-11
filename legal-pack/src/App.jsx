@@ -261,6 +261,22 @@ export default function App() {
                 </div>
               )}
 
+              {thread.length === 0 && readOnly && (
+                <section className="empty">
+                  <h2>Cited answers, quoted from the corpus.</h2>
+                  <p>
+                    Open a document to read its passages and the citations between them. Each citation opens the
+                    exact document, section and page it came from.
+                  </p>
+                  <div className="examples">
+                    <button type="button" className="example" onClick={() => setView('corpus')}>
+                      Browse the corpus and citation graph
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                </section>
+              )}
+
               {thread.length === 0 && !readOnly && (
                 <section className="empty">
                   <h2>Ask a legal question. Get the passage it came from.</h2>

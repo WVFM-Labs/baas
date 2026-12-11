@@ -12,6 +12,7 @@ function arg(name, fallback = '') {
 
 const base = arg('base', process.env.LEGAL_PACK_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
 const corpusSlug = arg('corpus', process.env.LEGAL_PACK_PUBLIC_CORPUS || 'legal-demo');
+const privateSlug = arg('private-corpus', process.env.LEGAL_PACK_PRIVATE_CORPUS || '');
 const token = arg('token', process.env.LEGAL_PACK_TOKEN || '');
 const question = arg('question', 'what are the termination notice requirements in these contracts?');
 
@@ -77,7 +78,33 @@ try {
   const page = await get(`/?corpus=${encodeURIComponent(corpusSlug)}&tab=corpus&chunk=${encodeURIComponent(firstChunk.id)}`);
   check('the citation link serves the app', page.status === 200 && page.type.includes('text/html') && page.body.includes('id="root"'));
 
-  check('another corpus stays hidden', (await get('/api/corpus?corpus=not-public')).status === 404);
+  // A second corpus makes the scope test real: if public read ever widened,
+  // these three requests would answer 200 instead of 404.
+  if (privateSlug && token) {
+    const hidden = await get(`/api/corpus?corpus=${encodeURIComponent(privateSlug)}`);
+    check('a second corpus stays hidden from a visitor', hidden.status === 404, `status ${hidden.status}`);
+    const privateCorpus = await get(`/api/corpus?corpus=${encodeURIComponent(privateSlug)}`, true);
+    check('the token reads the second corpus', privateCorpus.status === 200);
+    const privateDocument = await get(
+      `/api/documents/${encodeURIComponent(privateCorpus.body?.documents?.[0]?.id || 'missing')}`,
+    );
+    check('a private document stays hidden from a visitor', privateDocument.status === 404);
+    const privateDocumentFull = await get(
+      `/api/documents/${encodeURIComponent(privateCorpus.body?.documents?.[0]?.id || 'missing')}`,
+      true,
+    );
+    check('the token reads the private document', privateDocumentFull.status === 200);
+    const privateChunk = await get(
+      `/api/chunks/${encodeURIComponent(privateDocumentFull.body?.chunks?.[0]?.id || 'missing')}`,
+    );
+    check('a private citation target stays hidden from a visitor', privateChunk.status === 404);
+    const adminCorpora = (await get('/api/health', true)).body?.corpora || [];
+    check('the token sees every corpus', adminCorpora.length >= 2, `${adminCorpora.length} corpora`);
+  } else if (privateSlug) {
+    console.log('skip  private corpus checks: pass --token to run them');
+  } else {
+    check('another corpus stays hidden', (await get('/api/corpus?corpus=not-public')).status === 404);
+  }
 
   // Writes stay closed.
   check('ask needs the token', (await post('/api/ask', { question, corpus: corpusSlug })).status === 401);
@@ -98,7 +125,7 @@ try {
       const target = await get(`/api/chunks/${encodeURIComponent(citation.chunkId)}`, true);
       if (target.status !== 200) continue;
       open += 1;
-      if (target.body.document.text.includes(citation.quote.slice(0, 40))) exact += 1;
+      if (target.body.chunk?.text.includes(citation.quote.slice(0, 40))) exact += 1;
     }
     check('every citation link opens its passage', open === (result.citations || []).length,
       `${open}/${result.citations?.length ?? 0}`);

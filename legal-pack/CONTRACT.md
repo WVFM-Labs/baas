@@ -105,6 +105,9 @@ Returns the corpus, its documents, counts and citation edges (first 500 edges).
 }
 ```
 
+`sourcePath` is the folder the corpus was built from. A request without a token in
+public-read mode gets `null`, so a visitor never sees the server's filesystem layout.
+
 `kind` is one of `document_ref`, `section_ref`, `statute`, `case`.
 `resolved: 0` means the mention was detected but no target exists in the corpus
 (for example a statute cited by a contract). The dashboard should show those as

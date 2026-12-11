@@ -71,11 +71,18 @@ jobs:
           echo "the container did not report healthy in 120 seconds"
           exit 1
 
+      # A second corpus proves the public scope: a visitor must not reach it.
+      - name: Add a private corpus
+        run: |
+          docker exec legal-pack-ci node scripts/ingest.mjs ./sample-corpus \
+            --slug=private-probe --name="Private probe corpus"
+
       - name: Smoke the public API
         run: |
           node legal-pack/scripts/smoke-http.mjs \
             --base "http://127.0.0.1:${PORT}" \
             --corpus "${CORPUS}" \
+            --private-corpus private-probe \
             --token "${LEGAL_PACK_TOKEN}"
 
       - name: Container logs

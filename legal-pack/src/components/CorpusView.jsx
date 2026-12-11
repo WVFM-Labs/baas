@@ -6,6 +6,13 @@ function pageLabel(doc) {
   return doc.page_count ? `${doc.page_count} pages` : 'no fixed pages';
 }
 
+// A public reader gets no filesystem path, so name the source plainly.
+function sourceLabel(corpus) {
+  if (!corpus.sourcePath) return 'reviewed public documents';
+  if (/[\\/]data[\\/]uploads[\\/]/.test(corpus.sourcePath)) return 'uploaded files';
+  return `${corpus.sourcePath.split('/').slice(-1)[0]}/`;
+}
+
 export default function CorpusView({ slug, readOnly = false, onOpenChunk, limits, onUploaded }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -85,7 +92,7 @@ export default function CorpusView({ slug, readOnly = false, onOpenChunk, limits
           <h2>Documents</h2>
           <p className="muted small">
             Corpus <code>{data.corpus.slug}</code> · source{' '}
-            <code>{/[\\/]data[\\/]uploads[\\/]/.test(data.corpus.sourcePath) ? 'uploaded files' : `${data.corpus.sourcePath.split('/').slice(-1)[0]}/`}</code>
+            <code>{sourceLabel(data.corpus)}</code>
           </p>
         </div>
         <table className="table">

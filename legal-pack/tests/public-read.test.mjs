@@ -94,6 +94,13 @@ test('the public corpus is readable and another corpus is not', async () => {
   assert.equal((await fetch(`${base}/api/corpus?corpus=${PRIVATE}`, { headers: AUTH })).status, 200);
 });
 
+test('a visitor never sees the server filesystem path', async () => {
+  const visitor = await (await fetch(`${base}/api/corpus?corpus=${PUBLIC}`)).json();
+  assert.equal(visitor.corpus.sourcePath, null);
+  const admin = await (await fetch(`${base}/api/corpus?corpus=${PUBLIC}`, { headers: AUTH })).json();
+  assert.equal(typeof admin.corpus.sourcePath, 'string');
+});
+
 test('a public chunk and document open, a private one stays hidden', async () => {
   const publicChunk = firstId(
     `SELECT c.id FROM chunks c JOIN corpora co ON co.id = c.corpus_id WHERE co.slug = '${PUBLIC}' LIMIT 1`,
