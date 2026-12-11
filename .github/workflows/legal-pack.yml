@@ -3,17 +3,13 @@
 # with citations while writes stay behind the token.
 name: legal-pack
 
+# Run on the branch that changes the pack, not only after it reaches main. The
+# path filter keeps the Docker build off every unrelated push.
 on:
-  pull_request:
-    paths:
-      - 'legal-pack/**'
-      - '.github/workflows/legal-pack.yml'
   push:
-    branches: [main]
     paths:
       - 'legal-pack/**'
       - '.github/workflows/legal-pack.yml'
-  workflow_dispatch:
 
 # The job builds and calls the container. It cannot push, comment or release.
 permissions:
