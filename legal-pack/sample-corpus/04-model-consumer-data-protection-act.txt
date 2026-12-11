@@ -1,0 +1,41 @@
+MODEL CONSUMER DATA PROTECTION ACT (2026)
+
+SELECTED SECTIONS - REPRINTED FOR DEMONSTRATION
+
+Note: this excerpt is drafted for the legal-pack demo corpus. It is illustrative text, not the law of any jurisdiction, and not legal advice.
+
+Section 1. Definitions
+
+1.1 "Controller" means a person that determines the purposes and means of processing personal data.
+
+1.2 "Personal data" means information that identifies or could reasonably be linked to an identified or identifiable consumer.
+
+1.3 "Breach of security" means unauthorised acquisition of personal data that compromises the security, confidentiality or integrity of the data.
+
+Section 4. Notice of Breach of Security
+
+4.1 A controller shall notify the Attorney General of a breach of security as soon as practicable and not later than thirty (30) days after discovery, and shall notify each affected consumer without unreasonable delay.
+
+4.2 The notice shall describe the nature of the breach, the categories of personal data affected, the approximate number of consumers affected, and the steps the controller has taken or will take to remedy the breach.
+
+4.3 A controller is not required to notify consumers if, after an investigation, the controller reasonably determines that the breach does not create a material risk of harm to consumers. The controller shall document that determination and provide it to the Attorney General on request.
+
+Section 7. Consumer Right to Delete
+
+7.1 A consumer may request deletion of personal data collected from the consumer. A controller shall respond to a verifiable request within forty-five (45) days, and may extend that period once by an additional forty-five (45) days where reasonably necessary, with notice to the consumer.
+
+7.2 A controller shall delete the personal data and shall direct its processors to delete the data, unless retention is required for a legal obligation, for security incident investigation, or to complete a transaction requested by the consumer.
+
+Section 9. Enforcement and Cure
+
+9.1 The Attorney General may bring an action for a violation of this Act and may seek civil penalties of up to $7,500 for each violation.
+
+9.2 Before bringing an action, the Attorney General shall give the controller written notice of the alleged violation. The controller has thirty (30) days to cure the violation and provide a written statement describing the cure. If the cure is complete, the Attorney General shall not bring an action for that violation.
+
+Section 12. Private Right of Action
+
+12.1 A consumer may bring a civil action for a violation of Section 4 only after the Attorney General has commenced an action for the same violation, and only for actual damages or statutory damages of $100 to $750 per consumer per incident, whichever is greater.
+
+12.2 A court may award injunctive relief and reasonable attorney's fees to a prevailing consumer.
+
+12.3 An action under this Section shall be brought within two (2) years after the consumer knew or should have known of the violation.

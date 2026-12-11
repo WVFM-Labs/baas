@@ -1,0 +1,92 @@
+# The legal pack ships as one image with one disk. This job runs the pack tests,
+# proves that the image builds, the container reports healthy, and a public
+# deploy answers with citations while writes stay behind the token.
+name: legal-pack
+
+# Run when a push changes the pack, and on pull requests so a fork also gets a
+# check here. The job needs no secrets. A fork PR runs the fork's copy of this
+# file, so the check proves the build, not trust. The path filter keeps the
+# Docker build off every unrelated change.
+on:
+  push:
+    paths:
+      - 'legal-pack/**'
+      - '.github/workflows/legal-pack.yml'
+  pull_request:
+    paths:
+      - 'legal-pack/**'
+      - '.github/workflows/legal-pack.yml'
+
+# The job builds and calls the container. It cannot push, comment or release.
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      # The test stage uses the image's Node 24 and its installed dependencies.
+      # A failed test stops the job here, before the image is built.
+      - name: Run the pack tests
+        run: docker build --target test legal-pack
+
+      - name: Build the image
+        run: docker build --tag legal-pack:ci legal-pack
+
+      # A tmpfs keeps the disk ephemeral on purpose: this run checks the app,
+      # not the volume. It is writable by the unprivileged node user. The
+      # token is random, lives only in the container, and never enters a log.
+      - name: Start the container in production mode
+        run: |
+          docker run --detach --name legal-pack-ci \
+            --mount type=tmpfs,destination=/data,tmpfs-mode=1777 \
+            --env NODE_ENV=production \
+            --env LEGAL_PACK_TOKEN="$(openssl rand -hex 32)" \
+            --env LEGAL_PACK_UI_URL=https://legal-pack.example.com \
+            --env LEGAL_PACK_DATA_DIR=/data \
+            --env LEGAL_PACK_SEED=1 \
+            --env LEGAL_PACK_PUBLIC_READ=1 \
+            --env LEGAL_PACK_PUBLIC_CORPUS=legal-demo \
+            legal-pack:ci
+
+      # The image must declare a healthcheck, and Docker must report healthy.
+      - name: Wait for the container healthcheck
+        run: |
+          test -n "$(docker inspect --format '{{with .Config.Healthcheck}}{{.Test}}{{end}}' legal-pack-ci)" ||
+            { echo "the image declares no healthcheck"; exit 1; }
+          for attempt in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' legal-pack-ci)"
+            echo "attempt ${attempt}: ${status}"
+            if [ "$(docker inspect --format '{{.State.Running}}' legal-pack-ci)" != "true" ]; then
+              echo "the container stopped before it became healthy"
+              exit 1
+            fi
+            if [ "${status}" = "healthy" ]; then exit 0; fi
+            if [ "${status}" = "unhealthy" ]; then exit 1; fi
+            sleep 2
+          done
+          echo "the container did not report healthy in 120 seconds"
+          exit 1
+
+      # A second corpus proves the public scope: a visitor must not reach it.
+      - name: Add a private corpus
+        run: |
+          docker exec legal-pack-ci node scripts/ingest.mjs ./sample-corpus \
+            --slug=private-probe --name="Private probe corpus"
+
+      # The script runs in the image, so it uses the image's Node and its own
+      # defaults: http://127.0.0.1:3000, the public corpus and the token.
+      - name: Smoke the public API
+        run: docker exec legal-pack-ci node scripts/smoke-http.mjs --private-corpus private-probe
+
+      # Logs are short and useful on success too; the runner is disposable.
+      - name: Logs and cleanup
+        if: always()
+        run: |
+          docker logs legal-pack-ci || true
+          docker rm --force legal-pack-ci || true

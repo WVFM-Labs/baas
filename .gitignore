@@ -2,3 +2,6 @@
 bin/
 tmp/
 coverage.out
+
+# local checkout of the LocalSync repository (never committed)
+localsync-ai/
