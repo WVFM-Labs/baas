@@ -101,7 +101,7 @@ try {
     const adminCorpora = (await get('/api/health', true)).body?.corpora || [];
     check('the token sees every corpus', adminCorpora.length >= 2, `${adminCorpora.length} corpora`);
   } else if (privateSlug) {
-    console.log('skip  private corpus checks: pass --token to run them');
+    check('a private corpus needs a token', false, 'pass --token to run the private corpus checks');
   } else {
     check('another corpus stays hidden', (await get('/api/corpus?corpus=not-public')).status === 404);
   }
