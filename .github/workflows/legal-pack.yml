@@ -3,10 +3,16 @@
 # with citations while writes stay behind the token.
 name: legal-pack
 
-# Run on the branch that changes the pack, not only after it reaches main. The
-# path filter keeps the Docker build off every unrelated push.
+# Run when a push changes the pack, and on pull requests so a fork also gets a
+# check here. The job needs no secrets. A fork PR runs the fork's copy of this
+# file, so the check proves the build, not trust. The path filter keeps the
+# Docker build off every unrelated change.
 on:
   push:
+    paths:
+      - 'legal-pack/**'
+      - '.github/workflows/legal-pack.yml'
+  pull_request:
     paths:
       - 'legal-pack/**'
       - '.github/workflows/legal-pack.yml'
