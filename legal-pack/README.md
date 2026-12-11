@@ -223,6 +223,11 @@ LEGAL_PACK_TOKEN=long-random-string npm run dev
 Then every `/api` route except `/api/health` needs `Authorization: Bearer <token>`.
 The UI stores a token in the browser only if you enter one in the API tab.
 
+A public deploy requires a token of at least 32 characters. Set
+`LEGAL_PACK_PUBLIC_READ=1` to keep citation links open for visitors: GET
+`/api/corpus`, `/api/documents/:id` and `/api/chunks/:id` then read only the
+public corpus. Ask, search, MCP, uploads and annotations still need the token.
+
 ```bash
 curl -s localhost:3000/api/ask \
   -H 'content-type: application/json' \
@@ -231,17 +236,77 @@ curl -s localhost:3000/api/ask \
 
 ---
 
+## Public deploy
+
+Run one process with one bearer token and one persistent disk. The SQLite
+database and uploads live under `LEGAL_PACK_DATA_DIR`, so mount a volume there.
+An ephemeral filesystem loses the corpus on restart.
+
+```bash
+docker build -t legal-pack:0.1.0 .
+docker volume create legal-pack-data
+cp .env.production.example .env.production
+# Set LEGAL_PACK_TOKEN, LEGAL_PACK_UI_URL and LEGAL_PACK_PUBLIC_CORPUS.
+docker run -d --name legal-pack --restart unless-stopped \
+  -p 127.0.0.1:3001:3000 \
+  --env-file .env.production \
+  -v legal-pack-data:/data \
+  legal-pack:0.1.0
+```
+
+Put a TLS proxy in front: Caddy, Nginx, or a Cloudflare Tunnel. The pack serves
+plain HTTP on port 3000.
+
+The server refuses to start in production when `LEGAL_PACK_TOKEN` is missing or
+shorter than 32 characters, when `LEGAL_PACK_UI_URL` is missing, not http(s), or
+points at localhost, when neither `LEGAL_PACK_DATA_DIR` nor `LEGAL_PACK_DB` is
+set, or when `LEGAL_PACK_PUBLIC_READ=1` is set without
+`LEGAL_PACK_PUBLIC_CORPUS`. The image sets `LEGAL_PACK_SEED=0`, so the sample
+contracts are not loaded.
+
+Upload the firm's reviewed public documents. Do not include client files:
+
+```bash
+TOKEN=... # same value as LEGAL_PACK_TOKEN
+curl -s http://127.0.0.1:3001/api/documents \
+  -H "Authorization: Bearer $TOKEN" \
+  -F 'slug=firm-public' \
+  -F 'name=Firm public documents' \
+  -F 'files=@practice-areas.pdf' \
+  -F 'files=@fees.md'
+curl -s http://127.0.0.1:3001/api/jobs/<job-id> \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+Set `LEGAL_PACK_PUBLIC_CORPUS=firm-public` to match the slug. Use the same value
+for `LEGAL_PACK_CORPUS` in Answered. `GET /api/health` without a token then lists
+only that corpus and reports `ready: true` when the job is done. Back up the
+volume: it holds the database and the upload staging folder.
+
+To ingest a folder that is already on the host, mount it read-only and run the
+CLI in the container:
+
+```bash
+docker run --rm --env-file .env.production -v legal-pack-data:/data \
+  -v "$PWD/corpus/firm-public:/app/corpus/firm-public:ro" legal-pack:0.1.0 \
+  node scripts/ingest.mjs ./corpus/firm-public --slug=firm-public --name="Firm public documents"
+```
+
+The folder must be inside `/app` or `LEGAL_PACK_DATA_DIR`.
+
 ## Files
 
 ```
 legal-pack/
   server/          Express API, MCP handler, upload rules, ingest queue, dev/prod server
-  lib/             extract, chunker, citations, search, answer, llm, embedder, db
+  lib/             extract, chunker, citations, search, answer, llm, embedder, db, deploy rules
   scripts/         ingest CLI, sample generator, smoke test
-  tests/           stub-model citation test, upload and job test
+  tests/           citation, upload, deploy and public-read checks
   sample-corpus/   five sample documents
   src/             React UI (ask, corpus + citations, API)
   data/            SQLite database and temporary uploads (git-ignored)
+  Dockerfile       public image with a /data volume
+  .env.production.example
 ```
 
 Checks:
@@ -250,7 +315,13 @@ Checks:
 npm run smoke      # ingest + retrieval + citations + not-found + MCP, no server needed
 npm test           # citation check with a stub model, plus upload and job polling
 npm run build      # production build
+npm run smoke:http -- --base http://127.0.0.1:3000 --token "$LEGAL_PACK_TOKEN"
+                   # a running pack: public reads, token writes, citation links
 ```
+
+CI builds the image, starts it in production mode with a public corpus, waits
+for the container healthcheck, and runs `smoke:http` against it. See
+[../.github/workflows/legal-pack.yml](../.github/workflows/legal-pack.yml).
 
 The test starts a local stub model that returns bad answers. It proves that a citation
 outside the passage set, and a citation the sentence does not support, are both removed,
@@ -259,7 +330,9 @@ so the check is not simply always failing.
 
 The upload test sends real multipart requests to the API. It checks a good upload
 (202, poll to done, corpus readable), a wrong type, a renamed file, an oversized file,
-and that folder ingest still works.
+and that folder ingest still works. The deploy test checks the production gate and
+the token comparison. The public-read test checks that one corpus stays readable
+while ask and writes need the token.
 
 ---
 

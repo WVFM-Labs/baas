@@ -11,6 +11,7 @@
     "ingest": "node --env-file-if-exists=.env scripts/ingest.mjs",
     "samples": "python3 scripts/build-samples.py",
     "smoke": "node scripts/smoke.mjs",
+    "smoke:http": "node scripts/smoke-http.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "engines": {

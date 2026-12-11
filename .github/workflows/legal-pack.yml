@@ -1,0 +1,87 @@
+# The legal pack ships as one image with one disk. This job proves that the
+# image builds, the container reports healthy, and a public deploy answers
+# with citations while writes stay behind the token.
+name: legal-pack
+
+on:
+  pull_request:
+    paths:
+      - 'legal-pack/**'
+      - '.github/workflows/legal-pack.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'legal-pack/**'
+      - '.github/workflows/legal-pack.yml'
+  workflow_dispatch:
+
+# The job builds and calls the container. It cannot push, comment or release.
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PORT: 3010
+      CORPUS: legal-demo
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5.0.0
+        with:
+          node-version: '24'
+
+      - name: Build the image
+        run: docker build --tag legal-pack:ci legal-pack
+
+      - name: Create a token
+        run: echo "LEGAL_PACK_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      # A tmpfs keeps the disk ephemeral on purpose: this run checks the app,
+      # not the volume. It is writable by the unprivileged node user.
+      - name: Start the container in production mode
+        run: |
+          docker run --detach --name legal-pack-ci \
+            --publish "127.0.0.1:${PORT}:3000" \
+            --mount type=tmpfs,destination=/data,tmpfs-mode=1777 \
+            --env NODE_ENV=production \
+            --env LEGAL_PACK_TOKEN \
+            --env LEGAL_PACK_UI_URL=https://legal-pack.example.com \
+            --env LEGAL_PACK_DATA_DIR=/data \
+            --env LEGAL_PACK_SEED=1 \
+            --env LEGAL_PACK_PUBLIC_READ=1 \
+            --env LEGAL_PACK_PUBLIC_CORPUS="${CORPUS}" \
+            legal-pack:ci
+
+      # The image must declare a healthcheck, and Docker must report healthy.
+      - name: Wait for the container healthcheck
+        run: |
+          test -n "$(docker inspect --format '{{with .Config.Healthcheck}}{{.Test}}{{end}}' legal-pack-ci)"
+          for attempt in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' legal-pack-ci)"
+            echo "attempt ${attempt}: ${status}"
+            if [ "${status}" = "healthy" ]; then exit 0; fi
+            if [ "${status}" = "unhealthy" ]; then exit 1; fi
+            sleep 2
+          done
+          echo "the container did not report healthy in 120 seconds"
+          exit 1
+
+      - name: Smoke the public API
+        run: |
+          node legal-pack/scripts/smoke-http.mjs \
+            --base "http://127.0.0.1:${PORT}" \
+            --corpus "${CORPUS}" \
+            --token "${LEGAL_PACK_TOKEN}"
+
+      - name: Container logs
+        if: failure()
+        run: docker logs legal-pack-ci
+
+      - name: Stop the container
+        if: always()
+        run: docker rm --force legal-pack-ci || true
