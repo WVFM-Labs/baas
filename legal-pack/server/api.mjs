@@ -83,8 +83,16 @@ function corpusSummary(db, corpus, publicRead = false) {
     .all(corpus.id);
 
   const chunkCount = db.prepare('SELECT COUNT(*) AS n FROM chunks WHERE corpus_id = ?').get(corpus.id).n;
-  const byKind = {};
-  for (const edge of edges) byKind[edge.kind] = (byKind[edge.kind] ?? 0) + 1;
+  // The edge list is capped at 500, but the totals the UI shows must be exact.
+  const edgeStats = db
+    .prepare('SELECT COUNT(*) AS total, COALESCE(SUM(resolved), 0) AS resolved FROM citation_edges WHERE corpus_id = ?')
+    .get(corpus.id);
+  const byKind = Object.fromEntries(
+    db
+      .prepare('SELECT kind, COUNT(*) AS n FROM citation_edges WHERE corpus_id = ? GROUP BY kind')
+      .all(corpus.id)
+      .map((row) => [row.kind, row.n]),
+  );
 
   return {
     corpus: {
@@ -101,8 +109,8 @@ function corpusSummary(db, corpus, publicRead = false) {
     stats: {
       documents: documents.length,
       chunks: chunkCount,
-      citations: edges.length,
-      resolved: edges.filter((edge) => edge.resolved).length,
+      citations: edgeStats.total,
+      resolved: edgeStats.resolved,
       byKind,
       pages: documents.reduce((sum, doc) => sum + (doc.page_count ?? 0), 0),
     },
@@ -160,9 +168,12 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
   // token. A token is still checked first, so an admin can read every corpus.
   const readAccess = (req, res, next) => {
     if (requestAuthorized(req)) return next();
+    // Express matches a route with an optional trailing slash. Normalize the
+    // path here too, or /api/corpus/ needs a token while /api/corpus does not.
+    const path = req.path.replace(/\/+$/, '') || '/';
     const isPublicRead =
-      req.method === 'GET' &&
-      (req.path === '/corpus' || req.path.startsWith('/documents/') || req.path.startsWith('/chunks/'));
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      (path === '/corpus' || path.startsWith('/documents/') || path.startsWith('/chunks/'));
     if (publicReadEnabled() && isPublicRead) {
       req.publicRead = true;
       return next();
@@ -173,15 +184,22 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
   router.use(readAccess);
 
   const resolveCorpus = (req, res) => {
-    const requested =
-      req.query.corpus || req.body?.corpus || (req.publicRead ? publicCorpusSlug() : DEFAULT_CORPUS_SLUG);
-    if (req.publicRead && requested !== publicCorpusSlug()) {
+    const requested = String(req.query.corpus || req.body?.corpus || '').trim();
+    if (req.publicRead && requested && requested !== publicCorpusSlug()) {
       fail(res, 404, 'not_found', 'No public corpus with that slug.');
       return null;
     }
-    const corpus = getCorpus(db, requested) ?? (req.publicRead ? null : getCorpus(db, null));
+    // An explicit slug must exist. Only an omitted slug falls back to the
+    // default corpus, so a typo cannot silently answer from another corpus.
+    const corpus = requested
+      ? getCorpus(db, requested)
+      : req.publicRead
+        ? publicCorpus()
+        : getCorpus(db, DEFAULT_CORPUS_SLUG) ?? getCorpus(db, null);
     if (!corpus) {
-      fail(res, 404, 'no_corpus', 'No corpus is loaded. Run npm run ingest.');
+      if (requested) fail(res, 404, 'not_found', `No corpus with slug "${requested}".`);
+      else if (req.publicRead) fail(res, 404, 'no_corpus', 'The public corpus is not loaded.');
+      else fail(res, 404, 'no_corpus', 'No corpus is loaded. Run npm run ingest.');
       return null;
     }
     return corpus;
@@ -311,12 +329,6 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
     } catch (error) {
       return fail(res, 400, 'ingest_failed', error.message);
     }
-  });
-
-  router.get('/runs', (_req, res) => {
-    ok(res, {
-      runs: db.prepare('SELECT * FROM ingest_runs ORDER BY started_at DESC LIMIT 20').all(),
-    });
   });
 
   // Upload files, then poll the job. The folder under data/uploads is removed

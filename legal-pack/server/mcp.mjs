@@ -70,7 +70,7 @@ const TOOLS = [
 ];
 
 function pickCorpus(db, slug) {
-  return getCorpus(db, slug || DEFAULT_CORPUS_SLUG) ?? getCorpus(db, null);
+  return slug ? getCorpus(db, slug) : getCorpus(db, DEFAULT_CORPUS_SLUG) ?? getCorpus(db, null);
 }
 
 export function createMcpHandlers(db, { uiUrl = `http://localhost:${process.env.PORT || 3000}` } = {}) {
@@ -85,8 +85,11 @@ export function createMcpHandlers(db, { uiUrl = `http://localhost:${process.env.
   };
 
   const callTool = async (name, args = {}) => {
-    const corpus = pickCorpus(db, args.corpus);
-    if (!corpus) throw new Error('No corpus is loaded. Run npm run ingest.');
+    const requested = typeof args.corpus === 'string' ? args.corpus.trim() : '';
+    const corpus = pickCorpus(db, requested);
+    if (!corpus) {
+      throw new Error(requested ? `No corpus with slug "${requested}".` : 'No corpus is loaded. Run npm run ingest.');
+    }
 
     switch (name) {
       case 'list_corpora':

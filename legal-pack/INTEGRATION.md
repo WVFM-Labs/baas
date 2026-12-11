@@ -79,21 +79,20 @@ Two rules:
 
 ## 3. The three flows
 
-### A. Upload (needs work)
+### A. Upload (works today)
 
-Today ingest reads a folder inside `legal-pack/` (`npm run ingest`, `POST /api/ingest`).
-A dashboard cannot send a folder path on the server, so there are two options:
+`POST /api/documents` takes multipart files and returns `202` with a job.
+`GET /api/jobs/:id` reports its stage and progress; one job runs at a time. Parsing a
+200-page PDF takes seconds, so the work is queued and the request returns at once.
+Limits are per request (15 MB per file, 50 MB total, 20 files) and are reported by
+`GET /api/health`.
 
-1. **Upload endpoint** (recommended): `POST /api/documents` with multipart files, or a
-   signed URL per file. LocalSync sends the files, the pack stores them under
-   `data/corpora/<slug>/` and ingests. Add a per-corpus size limit and a content-type
-   check.
-2. **Shared volume**: LocalSync writes to a mounted folder, then calls
-   `POST /api/ingest {"folder": "..."}`. Simpler, but it ties both apps to one host.
+For a folder already on the host, `POST /api/ingest` rebuilds a corpus synchronously,
+and `npm run ingest` does the same from a shell. A dashboard cannot send a server path,
+so it uses the upload endpoint.
 
-Either way, ingestion must return the job state. Parsing a 200-page PDF takes seconds,
-not milliseconds, so `POST /api/ingest` should return `202` with an `ingestRunId`, and
-the dashboard polls `GET /api/runs/:id`. This is the one real gap in the current demo.
+Still open: per-corpus size limits, and a durable run history. The upload job table is
+the current history; it is not a full audit log.
 
 ### B. Ask (works today)
 
@@ -164,7 +163,7 @@ pack client at `http://localhost:3000` with the token.
 | Phase | Work | Exit |
 |---|---|---|
 | 1. Standalone pack | done | the demo answers with citations and refuses |
-| 2. Upload + async ingest | `POST /api/documents`, `GET /api/runs/:id`, per-corpus limits | a firm's folder becomes a corpus from the dashboard |
+| 2. Upload + async ingest | `POST /api/documents`, `GET /api/jobs/:id`, per-corpus limits | a firm's folder becomes a corpus from the dashboard |
 | 3. LocalSync module | Documents tab, workspace → corpus row, chat surface | a workspace uses its own corpus end to end |
 | 4. Argus tools | three read-only tools, citation pass-through, refusal rule | Argus answers from documents with citations |
 | 5. Second vertical | same code, new corpus and prompt | proves the pack is a platform, not a legal app |

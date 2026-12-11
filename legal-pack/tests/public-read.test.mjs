@@ -94,6 +94,48 @@ test('the public corpus is readable and another corpus is not', async () => {
   assert.equal((await fetch(`${base}/api/corpus?corpus=${PRIVATE}`, { headers: AUTH })).status, 200);
 });
 
+test('a public corpus URL with a trailing slash or HEAD still reads', async () => {
+  assert.equal((await fetch(`${base}/api/corpus/`)).status, 200);
+  assert.equal((await fetch(`${base}/api/corpus`, { method: 'HEAD' })).status, 200);
+});
+
+test('corpus stats count every edge while the edge list stays capped', async () => {
+  const publicId = db.prepare('SELECT id FROM corpora WHERE slug = ?').get(PUBLIC).id;
+  const chunk = db.prepare('SELECT id, document_id FROM chunks WHERE corpus_id = ? LIMIT 1').get(publicId);
+  const before = db
+    .prepare('SELECT COUNT(*) AS n, COALESCE(SUM(resolved), 0) AS resolved FROM citation_edges WHERE corpus_id = ?')
+    .get(publicId);
+  const beforeSection = db
+    .prepare("SELECT COUNT(*) AS n FROM citation_edges WHERE corpus_id = ? AND kind = 'section_ref'")
+    .get(publicId).n;
+  const insert = db.prepare(
+    `INSERT INTO citation_edges (id, corpus_id, source_document_id, source_chunk_id, raw, normalized, kind, label, char_start, char_end, resolved)
+     VALUES (?, ?, ?, ?, 'Section 1', 'section 1', 'section_ref', 'test edge', 0, 1, 1)`,
+  );
+  for (let i = 0; i < 501; i += 1) insert.run(`cit_test_${i}`, publicId, chunk.document_id, chunk.id);
+
+  const body = await (await fetch(`${base}/api/corpus?corpus=${PUBLIC}`)).json();
+  assert.equal(body.edges.length, 500);
+  assert.equal(body.stats.citations, before.n + 501);
+  assert.equal(body.stats.resolved, before.resolved + 501);
+  assert.equal(body.stats.byKind.section_ref, beforeSection + 501);
+});
+
+test('an explicit unknown corpus is an error, not a fallback', async () => {
+  assert.equal((await fetch(`${base}/api/corpus?corpus=no-such-corpus`, { headers: AUTH })).status, 404);
+  const response = await post(
+    '/api/mcp',
+    {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'get_citations', arguments: { corpus: 'no-such-corpus' } },
+    },
+    TOKEN,
+  );
+  assert.equal((await response.json()).result.isError, true);
+});
+
 test('a visitor never sees the server filesystem path', async () => {
   const visitor = await (await fetch(`${base}/api/corpus?corpus=${PUBLIC}`)).json();
   assert.equal(visitor.corpus.sourcePath, null);

@@ -5,7 +5,8 @@ Version 0.1.0. Every shape below is what this server returns today.
 - Base path: `/api`
 - Content type: `application/json`
 - Auth: off by default. If the server has `LEGAL_PACK_TOKEN` set, every route except
-  `GET /api/health` requires `Authorization: Bearer <token>` and returns `401` without it.
+  `GET /api/health` and the public reads below requires `Authorization: Bearer <token>`
+  and returns `401` without it.
 - A production server refuses to start without a token of at least 32 characters, a
   public `LEGAL_PACK_UI_URL`, and an explicit persistent path in `LEGAL_PACK_DATA_DIR`
   or `LEGAL_PACK_DB`. When `LEGAL_PACK_PUBLIC_READ=1`, it also requires
@@ -51,6 +52,7 @@ before the user picks files, so a rejection is not a surprise.
 ## 2. `GET /api/corpus`
 
 Returns the corpus, its documents, counts and citation edges (first 500 edges).
+The counts are exact; only the `edges` array is capped at 500.
 
 ```json
 {

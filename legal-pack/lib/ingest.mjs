@@ -64,7 +64,6 @@ export async function ingestCorpus({
 
   const embedder = await getEmbedder();
   const notes = [];
-  const startedAt = new Date().toISOString();
   const corpusId = `cor_${shortHash(slug)}`;
 
   const prepared = [];
@@ -200,21 +199,6 @@ export async function ingestCorpus({
     }
 
     db.prepare('UPDATE corpora SET updated_at = ? WHERE id = ?').run(new Date().toISOString(), corpusId);
-    db.prepare(
-      `INSERT INTO ingest_runs (id, corpus_id, started_at, finished_at, source_path, documents, chunks, citations, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      `run_${shortHash(startedAt + corpusId)}`,
-      corpusId,
-      startedAt,
-      new Date().toISOString(),
-      sourceDir,
-      prepared.length,
-      chunkCount,
-      citationCount,
-      JSON.stringify(notes),
-    );
-
     return { corpusId, documents: prepared.length, chunks: chunkCount, citations: citationCount };
   });
 

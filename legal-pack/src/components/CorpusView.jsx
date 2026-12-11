@@ -56,6 +56,7 @@ export default function CorpusView({ slug, readOnly = false, onOpenChunk, limits
   if (!data) return <p className="muted pad">Loading corpus…</p>;
 
   const edges = data.edges.filter((edge) => filter === 'all' || edge.kind === filter);
+  const edgeTotal = filter === 'all' ? data.stats.citations : (data.stats.byKind[filter] ?? 0);
   const kinds = Object.keys(data.stats.byKind);
 
   return (
@@ -173,7 +174,7 @@ export default function CorpusView({ slug, readOnly = false, onOpenChunk, limits
             ))}
           </tbody>
         </table>
-        {edges.length > 200 && <p className="muted small">Showing the first 200 of {edges.length} edges.</p>}
+        {edgeTotal > 200 && <p className="muted small">Showing the first 200 of {edgeTotal} edges.</p>}
       </section>
     </div>
   );
