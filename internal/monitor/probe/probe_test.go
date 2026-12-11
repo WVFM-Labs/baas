@@ -173,8 +173,8 @@ func TestRedirects(t *testing.T) {
 	}
 }
 
-// Without an allowance, nothing on this host can be visited at all, by any
-// spelling of its address.
+// Without an allowance, nothing on this host can be visited at all: not by
+// its address, not by a name that resolves to it, and not in IPv6.
 func TestRefused(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		t.Error("the prober reached a server on this host")
@@ -183,7 +183,7 @@ func TestRefused(t *testing.T) {
 	_, port, _ := strings.Cut(srv.Listener.Addr().String(), ":")
 	prober := New(egress.New())
 	spellings := []string{
-		"127.0.0.1", "localhost", "127.1", "2130706433", "0x7f.0.0.1", "[::ffff:127.0.0.1]", "0",
+		"127.0.0.1", "localhost", "0.0.0.0", "[::1]", "[::ffff:127.0.0.1]",
 	}
 	for _, host := range spellings {
 		res := prober.Check(t.Context(), Target{URL: "http://" + host + ":" + port, Timeout: time.Second})

@@ -70,9 +70,8 @@ restore:
 drill:
 	@sh ops/drill.sh
 
-# The release a change is compared with. Here, each episode's branch is one.
-# In a real repository it's the newest release tag.
-RELEASED ?= ep33
+# The base a change is compared with. In this repository, main.
+RELEASED ?= origin/main
 
 # What a pull request must pass, the same here and on GitHub.
 ci:

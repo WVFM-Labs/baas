@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      # All of the history, so the last release is there to compare with.
+      # All of the history, so the base branch is there to compare with.
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
@@ -29,6 +29,6 @@ jobs:
           version: v4.3.2
       - run: make tools && echo "$HOME/go/bin" >> "$GITHUB_PATH"
       - run: docker compose up -d --wait postgres redis nats temporal clickhouse mailpit
-      - run: make ci RELEASED=origin/ep33
+      - run: make ci
       # Known vulnerabilities in the code we call. Go's database is online.
       - run: make vulns

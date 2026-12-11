@@ -212,7 +212,8 @@ func TestStatusChangeAddsAnEvent(t *testing.T) {
 		{down, []string{events.MonitorDown}}, // still down, and we've said so
 		{up, []string{events.MonitorDown, events.MonitorUp}},
 	}
-	start := time.Now().UTC()
+	// Postgres keeps microseconds, and the event carries a check's stored time.
+	start := time.Now().UTC().Truncate(time.Microsecond)
 	for i, step := range steps {
 		step.found.StartedAt = start.Add(time.Duration(i) * time.Minute)
 		if _, err := h.store.Record(acme, m.ID, nil, step.found); err != nil {

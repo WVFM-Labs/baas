@@ -1,5 +1,5 @@
 # One image for every Pulse service: the container's command picks the program.
-FROM golang:1.27.1-alpine AS build
+FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download

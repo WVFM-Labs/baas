@@ -86,7 +86,9 @@ func TestOneTrialPerSignUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sub.Status != Trialing || sub.Price.PlanID != "pro" || !sub.End.Equal(e.Time.AddDate(0, 0, 14)) {
+	// Postgres keeps microseconds, so the end it stores is cut to one.
+	end := e.Time.AddDate(0, 0, 14).Truncate(time.Microsecond)
+	if sub.Status != Trialing || sub.Price.PlanID != "pro" || !sub.End.Equal(end) {
 		t.Fatalf("got %+v, want a two week trial of Pro", sub)
 	}
 	var subs int

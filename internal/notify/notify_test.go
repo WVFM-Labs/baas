@@ -137,7 +137,8 @@ func TestMembersKeepTheNewestWord(t *testing.T) {
 func TestAlertsGroup(t *testing.T) {
 	db := pgtest.Open(t, "notify", migrations.FS)
 	org, _, _ := acme(t, db)
-	start := time.Now().UTC()
+	// Postgres keeps microseconds, and the test compares its times exactly.
+	start := time.Now().UTC().Truncate(time.Microsecond)
 	for i := range 12 { // one every five seconds
 		at := start.Add(time.Duration(i) * 5 * time.Second)
 		handle(t, db, "notify-uptime", Uptime, down(t, org, "api", at))
