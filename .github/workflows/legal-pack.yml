@@ -19,30 +19,26 @@ jobs:
   image:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      PORT: 3010
-      CORPUS: legal-demo
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v5.0.0
-        with:
-          node-version: '24'
-
       - name: Build the image
         run: docker build --tag legal-pack:ci legal-pack
 
+      # The token is random for this run, and masked: the log is public.
       - name: Create a token
-        run: echo "LEGAL_PACK_TOKEN=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+        run: |
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::${token}"
+          echo "LEGAL_PACK_TOKEN=${token}" >> "$GITHUB_ENV"
 
       # A tmpfs keeps the disk ephemeral on purpose: this run checks the app,
       # not the volume. It is writable by the unprivileged node user.
       - name: Start the container in production mode
         run: |
           docker run --detach --name legal-pack-ci \
-            --publish "127.0.0.1:${PORT}:3000" \
             --mount type=tmpfs,destination=/data,tmpfs-mode=1777 \
             --env NODE_ENV=production \
             --env LEGAL_PACK_TOKEN \
@@ -50,13 +46,14 @@ jobs:
             --env LEGAL_PACK_DATA_DIR=/data \
             --env LEGAL_PACK_SEED=1 \
             --env LEGAL_PACK_PUBLIC_READ=1 \
-            --env LEGAL_PACK_PUBLIC_CORPUS="${CORPUS}" \
+            --env LEGAL_PACK_PUBLIC_CORPUS=legal-demo \
             legal-pack:ci
 
       # The image must declare a healthcheck, and Docker must report healthy.
       - name: Wait for the container healthcheck
         run: |
-          test -n "$(docker inspect --format '{{with .Config.Healthcheck}}{{.Test}}{{end}}' legal-pack-ci)"
+          test -n "$(docker inspect --format '{{with .Config.Healthcheck}}{{.Test}}{{end}}' legal-pack-ci)" ||
+            { echo "the image declares no healthcheck"; exit 1; }
           for attempt in $(seq 1 60); do
             status="$(docker inspect --format '{{.State.Health.Status}}' legal-pack-ci)"
             echo "attempt ${attempt}: ${status}"
@@ -73,18 +70,14 @@ jobs:
           docker exec legal-pack-ci node scripts/ingest.mjs ./sample-corpus \
             --slug=private-probe --name="Private probe corpus"
 
+      # The script runs in the image, so it uses the image's Node and its own
+      # defaults: http://127.0.0.1:3000, the public corpus and the token.
       - name: Smoke the public API
-        run: |
-          node legal-pack/scripts/smoke-http.mjs \
-            --base "http://127.0.0.1:${PORT}" \
-            --corpus "${CORPUS}" \
-            --private-corpus private-probe \
-            --token "${LEGAL_PACK_TOKEN}"
+        run: docker exec legal-pack-ci node scripts/smoke-http.mjs --private-corpus private-probe
 
-      - name: Container logs
-        if: failure()
-        run: docker logs legal-pack-ci
-
-      - name: Stop the container
+      # Logs are short and useful on success too; the runner is disposable.
+      - name: Logs and cleanup
         if: always()
-        run: docker rm --force legal-pack-ci || true
+        run: |
+          docker logs legal-pack-ci || true
+          docker rm --force legal-pack-ci || true
