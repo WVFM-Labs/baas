@@ -320,9 +320,10 @@ npm run smoke:http -- --base http://127.0.0.1:3000 --token "$LEGAL_PACK_TOKEN" \
                    # a running pack: public reads, token writes, citation links
 ```
 
-CI builds the image, starts it in production mode with a public corpus, waits
-for the container healthcheck, adds a second corpus, and runs `smoke:http`
-against it. The second corpus proves a visitor cannot read it. See
+CI runs the pack tests in a Docker build stage, builds the image, starts it in
+production mode with a public corpus, waits for the container healthcheck, adds
+a second corpus, and runs `smoke:http` against it. The second corpus proves a
+visitor cannot read it. See
 [../.github/workflows/legal-pack.yml](../.github/workflows/legal-pack.yml).
 
 The test starts a local stub model that returns bad answers. It proves that a citation

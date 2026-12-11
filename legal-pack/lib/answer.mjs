@@ -25,6 +25,15 @@ function sectionRef(passage) {
   return 'Document';
 }
 
+/** A verbatim passage sentence, trimmed the same way in both answer modes. */
+function passageQuote(passage, terms) {
+  const { sentence, hits } = bestSentence(passage, terms);
+  return {
+    quote: truncate(squash(sentence).replace(/^\d+(?:\.\d+)*[.)]?\s+/, ''), 420),
+    hits,
+  };
+}
+
 function citationFor(number, passage, quote) {
   return {
     n: number,
@@ -56,9 +65,8 @@ function composeQuoted(question, passages, related, extras = []) {
   const add = (passage) => {
     const used = perDocument.get(passage.documentId) ?? 0;
     if (used >= 2) return false;
-    const { sentence, hits } = bestSentence(passage, terms);
+    const { quote, hits } = passageQuote(passage, terms);
     if (hits < 1) return false;
-    const quote = truncate(squash(sentence).replace(/^\d+(?:\.\d+)*[.)]?\s+/, ''), 420);
     if (seen.has(quote)) return false;
     seen.add(quote);
     perDocument.set(passage.documentId, used + 1);
@@ -313,9 +321,10 @@ export async function askQuestion({ db, corpus, question, k = 8 }) {
       };
     }
 
+    const terms = new Set(queryTerms(question).content.map(stem));
     const citations = checked.used.map((number, index) => {
       const passage = allPassages[number - 1];
-      return citationFor(index + 1, passage, null);
+      return citationFor(index + 1, passage, passageQuote(passage, terms).quote);
     });
     const remap = new Map(checked.used.map((number, index) => [number, index + 1]));
     const answer = checked.answer.replace(/\[(\d+)\]/g, (match, digits) => {

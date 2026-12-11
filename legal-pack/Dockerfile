@@ -8,6 +8,15 @@ COPY index.html vite.config.mjs ./
 COPY src ./src
 RUN npm run build
 
+# The workflow builds this stage with `--target test`, so the tests use the
+# same Node and dependencies as the image. The final image has no test files.
+FROM build AS test
+COPY lib ./lib
+COPY server ./server
+COPY tests ./tests
+COPY sample-corpus ./sample-corpus
+RUN npm test
+
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production
 WORKDIR /app

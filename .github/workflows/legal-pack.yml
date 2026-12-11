@@ -1,6 +1,6 @@
-# The legal pack ships as one image with one disk. This job proves that the
-# image builds, the container reports healthy, and a public deploy answers
-# with citations while writes stay behind the token.
+# The legal pack ships as one image with one disk. This job runs the pack tests,
+# proves that the image builds, the container reports healthy, and a public
+# deploy answers with citations while writes stay behind the token.
 name: legal-pack
 
 # Run when a push changes the pack, and on pull requests so a fork also gets a
@@ -29,6 +29,11 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+
+      # The test stage uses the image's Node 24 and its installed dependencies.
+      # A failed test stops the job here, before the image is built.
+      - name: Run the pack tests
+        run: docker build --target test legal-pack
 
       - name: Build the image
         run: docker build --tag legal-pack:ci legal-pack

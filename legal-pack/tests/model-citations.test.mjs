@@ -14,6 +14,7 @@ import path from 'node:path';
 import { SAMPLE_DIR, getCorpus, openDb } from '../lib/db.mjs';
 import { ingestCorpus } from '../lib/ingest.mjs';
 import { askQuestion } from '../lib/answer.mjs';
+import { squash } from '../lib/text.mjs';
 
 const QUESTION = 'what are the termination notice requirements in these contracts?';
 
@@ -145,4 +146,15 @@ test('a supported citation is accepted', async () => {
   assert.equal(result.citations[0].chunkId, result.passages[0].chunkId, 'cites the passage the model named');
   assert.match(result.answer, /\[1\]/);
   assert.match(result.notes[0], /Answer written by stub-model/);
+
+  // A model answer still carries a verbatim passage quote for its citation.
+  const citation = result.citations[0];
+  assert.equal(typeof citation.quote, 'string', 'the citation quote is a string');
+  assert.ok(citation.quote.length > 0, 'the citation quote is not empty');
+  const passage = result.passages.find((item) => item.chunkId === citation.chunkId);
+  assert.ok(passage, 'the cited passage is in the result');
+  assert.ok(
+    squash(passage.text).includes(citation.quote.slice(0, 40)),
+    'the quote is copied from the cited passage',
+  );
 });
