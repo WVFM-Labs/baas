@@ -6,6 +6,13 @@ Version 0.1.0. Every shape below is what this server returns today.
 - Content type: `application/json`
 - Auth: off by default. If the server has `LEGAL_PACK_TOKEN` set, every route except
   `GET /api/health` requires `Authorization: Bearer <token>` and returns `401` without it.
+- A production server refuses to start without a token of at least 32 characters, a
+  public `LEGAL_PACK_UI_URL`, and an explicit persistent path in `LEGAL_PACK_DATA_DIR`
+  or `LEGAL_PACK_DB`. When `LEGAL_PACK_PUBLIC_READ=1`, it also requires
+  `LEGAL_PACK_PUBLIC_CORPUS`.
+- With `LEGAL_PACK_PUBLIC_READ=1`, unauthenticated GET requests may read the public
+  corpus only: `GET /api/corpus`, `GET /api/documents/:id` and `GET /api/chunks/:id`.
+  Ask, search, MCP, uploads and annotations still need the token.
 - Errors: `{"error":{"code":"...","message":"..."}}` with status 400, 401, 404, 413, 415 or 500.
 - The corpus is selected with `"corpus": "<slug>"` or `?corpus=<slug>`. Omitted means the
   first corpus in the database (the demo corpus, slug `legal-demo`).
@@ -23,12 +30,13 @@ No auth. Use it as a readiness probe and to show the mode in the dashboard.
 ```json
 {
   "ok": true,
+  "ready": true,
   "corpus": { "slug": "legal-demo", "name": "Legal demo corpus", "updatedAt": "2026-12-10T15:57:07.986Z" },
   "corpora": [{ "slug": "legal-demo", "name": "Legal demo corpus" }],
   "llm": { "enabled": false, "model": null, "reason": "No model key set" },
   "embedder": { "name": "local-hash-384", "kind": "local", "dims": 384 },
   "upload": { "maxFileMb": 15, "maxTotalMb": 50, "maxFiles": 20, "extensions": [".pdf", ".docx", ".md", ".markdown", ".txt"] },
-  "auth": { "enabled": false, "scheme": "bearer" }
+  "auth": { "enabled": false, "scheme": "bearer", "publicRead": null }
 }
 ```
 

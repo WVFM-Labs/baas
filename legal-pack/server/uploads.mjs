@@ -3,7 +3,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import multer from 'multer';
-import { PACK_ROOT } from '../lib/db.mjs';
+import { dataDir } from '../lib/db.mjs';
 
 export const DEFAULT_EXTENSIONS = ['.pdf', '.docx', '.md', '.markdown', '.txt'];
 const TEXT_EXTENSIONS = new Set(['.md', '.markdown', '.txt']);
@@ -18,8 +18,8 @@ export function uploadLimits(env = process.env) {
   };
 }
 
-export function uploadsRoot() {
-  return path.join(PACK_ROOT, 'data', 'uploads');
+export function uploadsRoot(env = process.env) {
+  return path.join(dataDir(env), 'uploads');
 }
 
 export function uploadDirectory(id, root = uploadsRoot()) {

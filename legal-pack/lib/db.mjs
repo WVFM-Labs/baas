@@ -7,14 +7,28 @@ import { fileURLToPath } from 'node:url';
 
 export const PACK_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const SAMPLE_DIR = path.join(PACK_ROOT, 'sample-corpus');
-export const DB_PATH = process.env.LEGAL_PACK_DB || path.join(PACK_ROOT, 'data', 'legal-pack.sqlite');
+
+// A public deploy mounts one persistent disk and points this at it. The
+// database and uploads then survive a container restart together.
+export function dataDir(env = process.env) {
+  const configured = env.LEGAL_PACK_DATA_DIR?.trim();
+  return configured ? path.resolve(PACK_ROOT, configured) : path.join(PACK_ROOT, 'data');
+}
+
+export function dbPath(env = process.env) {
+  const configured = env.LEGAL_PACK_DB?.trim();
+  return configured ? path.resolve(PACK_ROOT, configured) : path.join(dataDir(env), 'legal-pack.sqlite');
+}
+
+export const DATA_DIR = dataDir();
+export const DB_PATH = dbPath();
 export const DEFAULT_CORPUS_SLUG = 'legal-demo';
 
 let cached = null;
 
-export function openDb(dbPath = DB_PATH) {
-  mkdirSync(path.dirname(dbPath), { recursive: true });
-  const db = new DatabaseSync(dbPath);
+export function openDb(file = DB_PATH) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
   db.exec(readFileSync(path.join(PACK_ROOT, 'lib', 'schema.sql'), 'utf8'));

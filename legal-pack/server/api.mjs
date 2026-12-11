@@ -3,6 +3,16 @@ import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import { DEFAULT_CORPUS_SLUG, corpusExists, getCorpus } from '../lib/db.mjs';
+import { requireToken } from '../lib/auth.mjs';
+import {
+  authEnabled,
+  bearerToken,
+  packToken,
+  publicCorpusSlug,
+  publicReadEnabled,
+  seedEnabled,
+  tokenMatches,
+} from '../lib/deploy.mjs';
 import { askQuestion } from '../lib/answer.mjs';
 import { embedderInfo } from '../lib/embedder.mjs';
 import { llmInfo } from '../lib/llm.mjs';
@@ -19,20 +29,12 @@ import {
   uploadsRoot,
 } from './uploads.mjs';
 
-export function authInfo() {
-  return { enabled: Boolean(process.env.LEGAL_PACK_TOKEN), scheme: 'bearer' };
-}
-
-function requireToken(req, res, next) {
-  const token = process.env.LEGAL_PACK_TOKEN;
-  if (!token) return next();
-  const header = req.get('authorization') || '';
-  if (header !== `Bearer ${token}`) {
-    return res.status(401).json({
-      error: { code: 'unauthorized', message: 'Send Authorization: Bearer <LEGAL_PACK_TOKEN>.' },
-    });
-  }
-  return next();
+export function authInfo(env = process.env) {
+  return {
+    enabled: authEnabled(env),
+    scheme: 'bearer',
+    publicRead: publicReadEnabled(env) ? publicCorpusSlug(env) : null,
+  };
 }
 
 function ok(res, payload) {
@@ -113,15 +115,33 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
   const upload = createUploader(limits);
   router.use(express.json({ limit: '1mb' }));
 
-  router.get('/health', async (_req, res) => {
-    if (!corpusExists(db)) await ensureSeedCorpus(db);
-    const corpus = getCorpus(db, DEFAULT_CORPUS_SLUG) ?? getCorpus(db, null);
+  const requestAuthorized = (req) =>
+    tokenMatches(packToken(), bearerToken(req.get('authorization') || ''));
+  const publicCorpus = () => getCorpus(db, publicCorpusSlug());
+  const isPublicCorpusId = (corpusId) => publicCorpus()?.id === corpusId;
+
+  router.get('/health', async (req, res) => {
+    if (seedEnabled() && !corpusExists(db)) await ensureSeedCorpus(db);
+    const authorized = requestAuthorized(req);
+    const restricted = authEnabled() && !authorized;
+    const all = db.prepare('SELECT slug, name FROM corpora ORDER BY created_at').all();
+    const corpora = restricted
+      ? publicReadEnabled()
+        ? all.filter((item) => item.slug === publicCorpusSlug())
+        : []
+      : all;
+    const corpus = restricted
+      ? publicReadEnabled()
+        ? publicCorpus()
+        : null
+      : getCorpus(db, DEFAULT_CORPUS_SLUG) ?? getCorpus(db, null);
     const llm = llmInfo();
     const embedder = embedderInfo();
     ok(res, {
       ok: true,
+      ready: Boolean(corpus),
       corpus: corpus ? { slug: corpus.slug, name: corpus.name, updatedAt: corpus.updated_at } : null,
-      corpora: db.prepare('SELECT slug, name FROM corpora ORDER BY created_at').all(),
+      corpora,
       llm: { enabled: llm.enabled, model: llm.model, reason: llm.reason ?? null },
       embedder: { name: embedder.name, kind: embedder.kind, dims: embedder.dims },
       upload: {
@@ -134,10 +154,34 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
     });
   });
 
-  router.use(requireToken);
+  // A public deploy keeps citation links open, but only for the reviewed
+  // public corpus. Search, ask, MCP, uploads and annotations stay behind the
+  // token. A token is still checked first, so an admin can read every corpus.
+  const readAccess = (req, res, next) => {
+    if (requestAuthorized(req)) {
+      req.tokenAuthorized = true;
+      return next();
+    }
+    const isPublicRead =
+      req.method === 'GET' &&
+      (req.path === '/corpus' || req.path.startsWith('/documents/') || req.path.startsWith('/chunks/'));
+    if (publicReadEnabled() && isPublicRead) {
+      req.publicRead = true;
+      return next();
+    }
+    return requireToken(req, res, next);
+  };
+
+  router.use(readAccess);
 
   const resolveCorpus = (req, res) => {
-    const corpus = getCorpus(db, req.query.corpus || req.body?.corpus || DEFAULT_CORPUS_SLUG) ?? getCorpus(db, null);
+    const requested =
+      req.query.corpus || req.body?.corpus || (req.publicRead ? publicCorpusSlug() : DEFAULT_CORPUS_SLUG);
+    if (req.publicRead && requested !== publicCorpusSlug()) {
+      fail(res, 404, 'not_found', 'No public corpus with that slug.');
+      return null;
+    }
+    const corpus = getCorpus(db, requested) ?? (req.publicRead ? null : getCorpus(db, null));
     if (!corpus) {
       fail(res, 404, 'no_corpus', 'No corpus is loaded. Run npm run ingest.');
       return null;
@@ -180,6 +224,9 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
   router.get('/documents/:id', (req, res) => {
     const doc = db.prepare('SELECT * FROM documents WHERE id = ?').get(req.params.id);
     if (!doc) return fail(res, 404, 'not_found', 'No document with that id.');
+    if (req.publicRead && !isPublicCorpusId(doc.corpus_id)) {
+      return fail(res, 404, 'not_found', 'No document with that id.');
+    }
     const chunks = db
       .prepare('SELECT id, ord, section_label, section_number, section_path, page_start, page_end, char_start, char_end, text FROM chunks WHERE document_id = ? ORDER BY ord')
       .all(doc.id);
@@ -195,6 +242,9 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
   router.get('/chunks/:id', (req, res) => {
     const chunk = db.prepare('SELECT * FROM chunks WHERE id = ?').get(req.params.id);
     if (!chunk) return fail(res, 404, 'not_found', 'No chunk with that id.');
+    if (req.publicRead && !isPublicCorpusId(chunk.corpus_id)) {
+      return fail(res, 404, 'not_found', 'No chunk with that id.');
+    }
     const document = db.prepare('SELECT * FROM documents WHERE id = ?').get(chunk.document_id);
     const outgoing = db
       .prepare(
@@ -212,9 +262,11 @@ export function createApi({ db, limits = uploadLimits(), uploadRoot = uploadsRoo
          WHERE e.target_chunk_id = ? ORDER BY e.char_start`,
       )
       .all(chunk.id);
-    const annotations = db
-      .prepare('SELECT * FROM annotations WHERE chunk_id = ? ORDER BY created_at')
-      .all(chunk.id);
+    const annotations = req.publicRead
+      ? []
+      : db
+          .prepare('SELECT * FROM annotations WHERE chunk_id = ? ORDER BY created_at')
+          .all(chunk.id);
     return ok(res, { chunk, document: { ...document, aliases: JSON.parse(document.aliases || '[]') }, outgoing, incoming, annotations });
   });
 

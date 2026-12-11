@@ -6,7 +6,7 @@ function pageLabel(doc) {
   return doc.page_count ? `${doc.page_count} pages` : 'no fixed pages';
 }
 
-export default function CorpusView({ slug, onOpenChunk, limits, onUploaded }) {
+export default function CorpusView({ slug, readOnly = false, onOpenChunk, limits, onUploaded }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(null);
@@ -53,7 +53,9 @@ export default function CorpusView({ slug, onOpenChunk, limits, onUploaded }) {
 
   return (
     <div className="corpus-view">
-      <UploadPanel corpusSlug={slug || data.corpus.slug} limits={limits} onDone={handleUploaded} />
+      {!readOnly && (
+        <UploadPanel corpusSlug={slug || data.corpus.slug} limits={limits} onDone={handleUploaded} />
+      )}
 
       <div className="stat-row">
         <div className="stat">

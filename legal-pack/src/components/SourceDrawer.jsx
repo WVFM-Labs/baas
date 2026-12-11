@@ -7,7 +7,7 @@ function pageLabel(chunk) {
   return `Page ${chunk.page_start}`;
 }
 
-export default function SourceDrawer({ chunkId, onClose, onOpenChunk }) {
+export default function SourceDrawer({ chunkId, readOnly = false, onClose, onOpenChunk }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [needsToken, setNeedsToken] = useState(false);
@@ -189,18 +189,20 @@ export default function SourceDrawer({ chunkId, onClose, onOpenChunk }) {
                   </li>
                 ))}
               </ul>
-              <form className="annotation-form" onSubmit={addNote}>
-                <input
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  placeholder="Add a note to this passage"
-                  aria-label="Annotation text"
-                />
-                <button type="submit" className="button button--small" disabled={!note.trim() || noteState === 'saving'}>
-                  {noteState === 'saving' ? 'Saving…' : 'Add note'}
-                </button>
-              </form>
-              {noteState === 'saved' && <p className="muted small">Note saved.</p>}
+              {!readOnly && (
+                <form className="annotation-form" onSubmit={addNote}>
+                  <input
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder="Add a note to this passage"
+                    aria-label="Annotation text"
+                  />
+                  <button type="submit" className="button button--small" disabled={!note.trim() || noteState === 'saving'}>
+                    {noteState === 'saving' ? 'Saving…' : 'Add note'}
+                  </button>
+                </form>
+              )}
+              {!readOnly && noteState === 'saved' && <p className="muted small">Note saved.</p>}
             </section>
           </div>
         )}

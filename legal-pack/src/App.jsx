@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api } from './api.js';
+import { api, getToken } from './api.js';
 import AnswerBody from './components/AnswerBody.jsx';
 import ApiView from './components/ApiView.jsx';
 import CorpusView from './components/CorpusView.jsx';
@@ -151,6 +151,7 @@ export default function App() {
   };
 
   const retrievalOnly = health && !health.llm.enabled;
+  const readOnly = Boolean(health?.auth?.enabled) && !getToken();
   const selectedCorpus = corpora.find((corpus) => corpus.slug === corpusSlug);
   const onDemoCorpus = health?.corpus?.slug === corpusSlug;
 
@@ -245,6 +246,12 @@ export default function App() {
       {view === 'ask' && (
         <div className="workspace">
           <div className="chat-col">
+            {readOnly && (
+              <div className="notice">
+                <strong>Read-only view.</strong> Ask questions on the firm&rsquo;s website. Every cited passage still
+                opens here.
+              </div>
+            )}
             <div className="transcript" ref={transcriptRef}>
               {retrievalOnly && (
                 <div className="notice">
@@ -254,7 +261,7 @@ export default function App() {
                 </div>
               )}
 
-              {thread.length === 0 && (
+              {thread.length === 0 && !readOnly && (
                 <section className="empty">
                   <h2>Ask a legal question. Get the passage it came from.</h2>
                   <p>
@@ -344,25 +351,27 @@ export default function App() {
               ))}
             </div>
 
-            <form
-              className="composer"
-              onSubmit={(event) => {
-                event.preventDefault();
-                ask();
-              }}
-            >
-              <textarea
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
-                onKeyDown={onKeyDown}
-                rows={1}
-                placeholder="Ask about termination, confidentiality, liability, notices…"
-                aria-label="Question"
-              />
-              <button type="submit" className="button" disabled={pending || !question.trim()}>
-                {pending ? 'Working…' : 'Ask'}
-              </button>
-            </form>
+            {!readOnly && (
+              <form
+                className="composer"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  ask();
+                }}
+              >
+                <textarea
+                  value={question}
+                  onChange={(event) => setQuestion(event.target.value)}
+                  onKeyDown={onKeyDown}
+                  rows={1}
+                  placeholder="Ask about termination, confidentiality, liability, notices…"
+                  aria-label="Question"
+                />
+                <button type="submit" className="button" disabled={pending || !question.trim()}>
+                  {pending ? 'Working…' : 'Ask'}
+                </button>
+              </form>
+            )}
           </div>
 
           <aside className="aside">
@@ -375,6 +384,7 @@ export default function App() {
         <main className="page">
           <CorpusView
             slug={corpusSlug}
+            readOnly={readOnly}
             onOpenChunk={setDrawerChunk}
             limits={health?.upload}
             onUploaded={onCorpusUploaded}
@@ -388,7 +398,12 @@ export default function App() {
         </main>
       )}
 
-      <SourceDrawer chunkId={drawerChunk} onClose={() => setDrawerChunk(null)} onOpenChunk={setDrawerChunk} />
+      <SourceDrawer
+        chunkId={drawerChunk}
+        readOnly={readOnly}
+        onClose={() => setDrawerChunk(null)}
+        onOpenChunk={setDrawerChunk}
+      />
     </div>
   );
 }

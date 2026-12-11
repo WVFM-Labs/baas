@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  DATA_DIR,
   DEFAULT_CORPUS_SLUG,
   PACK_ROOT,
   SAMPLE_DIR,
@@ -33,11 +34,14 @@ function listFiles(folder) {
   return out.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 }
 
-function assertInsidePack(folder) {
+function assertInsideDataRoots(folder) {
   const resolved = path.resolve(folder);
-  const relative = path.relative(PACK_ROOT, resolved);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
-    throw new Error(`Ingest folder must be inside ${PACK_ROOT}`);
+  const inside = [PACK_ROOT, DATA_DIR].some((root) => {
+    const relative = path.relative(root, resolved);
+    return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  });
+  if (!inside) {
+    throw new Error(`Ingest folder must be inside ${PACK_ROOT} or ${DATA_DIR}`);
   }
   return resolved;
 }
@@ -54,7 +58,7 @@ export async function ingestCorpus({
   description,
   onProgress,
 }) {
-  const sourceDir = assertInsidePack(folder);
+  const sourceDir = assertInsideDataRoots(folder);
   const files = listFiles(sourceDir).filter(isSupported);
   if (!files.length) throw new Error(`No supported files (.pdf, .docx, .md, .txt) in ${sourceDir}`);
 
